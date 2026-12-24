@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CIRS Prototype — Password Protected + LibreTranslate</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-800">
+
+  <!-- LOGIN / SETUP OVERLAY (shown first) -->
+  <section id="loginScreen" class="flex items-center justify-center min-h-screen bg-gray-50">
+    <div class="bg-white shadow-lg rounded-xl p-6 w-full max-w-sm">
+      <h2 id="login_title" class="text-xl font-bold text-center mb-3">CIRS Secure Login</h2>
+      <p id="login_sub" class="text-sm text-gray-600 text-center mb-4">Enter the password to continue. (Prototype; not secure authentication)</p>
+
+      <input id="loginPassword" type="password"
+             placeholder="Enter Password"
+             class="w-full p-3 border rounded-lg mb-3" />
+
+      <div class="flex gap-2">
+        <button id="loginBtn" onclick="login()"
+                class="flex-1 bg-[#DEB887] text-white py-2 rounded-lg hover:bg-[#cfa979]">
+          Login
+        </button>
+        <button id="demoBtn" onclick="useDemo()" class="flex-1 border py-2 rounded-lg">Use Demo</button>
+      </div>
+
+      <p id="loginError" class="text-red-600 text-sm mt-3 text-center hidden">Incorrect password. Try again.</p>
+
+      <div class="mt-4 text-xs text-gray-500" id="login_hint">Default demo password: cirs2025</div>
+
+      <div class="mt-4 text-xs text-gray-500">Language:
+        <select id="loginLang" onchange="onLangChange()" class="ml-2 text-xs p-1 border rounded">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="kn">ಕನ್ನಡ</option>
+          <option value="ta">தமிழ்</option>
+          <option value="te">తెలుగు</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- APP (hidden until login) -->
+  <div id="appContent" class="hidden">
+
+    <!-- NAVBAR -->
+    <nav class="bg-[#DEB887] text-white shadow">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="text-lg font-semibold">CIRS</div>
+          <div id="nav_sub" class="hidden md:block text-sm text-[#DEB887]">Centralised Investigation Report System</div>
+        </div>
+
+        <div class="flex items-center justify-end gap-6 flex-1 min-w-0 flex-nowrap overflow-x-auto">
+          <label for="globalLang" class="text-sm shrink-0">Language:</label>
+          <select id="globalLang" class="text-gray-800 text-sm p-1 rounded shrink-0" aria-label="Default translation language">
+            <option value="hi">Hindi</option>
+            <option value="kn">Kannada</option>
+            <option value="ta">Tamil</option>
+            <option value="te">Telugu</option>
+            <option value="mr">Marathi</option>
+            <option value="bn">Bengali</option>
+            <option value="en">English</option>
+          </select>
+          <button id="newReportBtn" onclick="showSection('form')" class="shrink-0 bg-transparent px-1 py-1 text-white hover:bg-transparent">New Report</button>
+          <button id="viewAllBtn" onclick="viewAll()" class="shrink-0 bg-transparent px-1 py-1 text-white hover:bg-transparent">View All Reports</button>
+          <button id="exportBtn" onclick="exportEncryptedJSON()" class="shrink-0 bg-transparent px-1 py-1 text-white hover:bg-transparent">Export (Encrypted)</button>
+          <label for="importFile" class="shrink-0 cursor-pointer bg-transparent px-1 py-1 text-white hover:bg-transparent">Scan Document</label>
+          <input id="importFile" type="file" accept=".json" class="hidden" onchange="handleImportFile(event)" />
+          <button id="logoutBtn" onclick="logout()" class="shrink-0 bg-transparent px-1 py-1 text-white hover:bg-transparent">Logout</button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 py-6">
+
+      <!-- DASHBOARD -->
+      <section id="dashboard" class="section">
+        <h1 class="text-2xl font-bold mb-4">Search Investigation Reports</h1>
+
+        <div class="flex flex-col md:flex-row gap-3 items-start md:items-center">
+          <input id="searchInput" type="text" placeholder="Search by name, case ID, crime, location..."
+                 class="flex-1 p-3 border rounded-lg shadow-sm" />
+          <div class="flex gap-2">
+            <button id="btn_search" onclick="searchReports()" class="bg-[#B8860B] text-white px-4 py-2 rounded-lg">Search</button>
+            <button id="btn_viewall" onclick="viewAll()" class="bg-gray-700 text-white px-4 py-2 rounded-lg">View All Reports</button>
+          </div>
+        </div>
+
+        <div id="searchMeta" class="mt-4 text-sm text-gray-600"></div>
+
+        <div id="searchResults" class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+        <div id="similarCasesWrap" class="mt-8 hidden">
+          <h2 class="text-xl font-semibold mb-3">Similar Cases</h2>
+          <div id="similarCases" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- FORM -->
+      <section id="form" class="section hidden mt-6">
+        <div class="flex items-center justify-between mb-4"><h1 class="text-2xl font-bold">Create Investigation Report</h1><button onclick="showSection('dashboard')" class="px-3 py-2 border rounded">Back to Dashboard</button></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <input id="caseId" placeholder="Case ID (e.g. CIRS-2025-0001)" class="p-3 border rounded-lg shadow-sm w-full" />
+          <input id="personName" placeholder="Person Name" class="p-3 border rounded-lg shadow-sm w-full" />
+          <input id="crimeType" placeholder="Crime Type (e.g. Theft, Fraud)" class="p-3 border rounded-lg shadow-sm w-full" />
+          <input id="location" placeholder="Location (City, State)" class="p-3 border rounded-lg shadow-sm w-full" />
+          <input id="date" type="date" class="p-3 border rounded-lg shadow-sm w-full" />
+        </div>
+
+        <textarea id="facts" placeholder="Facts of the case..." class="mt-4 w-full p-3 border rounded-lg shadow-sm h-36"></textarea>
+
+        <div class="flex flex-col sm:flex-row gap-3 justify-end mt-4">
+          <button id="btn_reset" onclick="resetForm()" class="w-full sm:w-auto px-4 py-2 border rounded">Reset</button>
+          <button id="btn_submit" onclick="submitReport()" class="w-full sm:w-auto px-4 py-2 bg-green-600 text-white rounded">Submit Report</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="text-center text-xs text-gray-500 py-6">Prototype — demonstration use only. Do not enter real confidential data.</footer>
+  </div>
+
+<script>
+/* ============================
+   Config & small helpers
+   ============================ */
+const DEMO_PASSWORD = 'cirs2025'; // change as needed
+const STORAGE_AUTH_KEY = 'cirs_auth_ok';
+
+/* ============================
+   Simple login logic
+   ============================ */
+function onLangChange(){
+  const language = document.getElementById('loginLang').value;
+  localStorage.setItem('cirs_target_lang', language);
+  const globalSelector = document.getElementById('globalLang');
+  if (globalSelector) globalSelector.value = language;
+}
+
+function login() {
+  onLangChange();
+  const pw = (document.getElementById('loginPassword').value || '').trim();
+  if (pw === DEMO_PASSWORD) {
+    sessionStorage.setItem(STORAGE_AUTH_KEY, '1');
+    showApp();
+  } else {
+    document.getElementById('loginError').classList.remove('hidden');
+    setTimeout(()=>document.getElementById('loginError').classList.add('hidden'), 3500);
+  }
+}
+
+function useDemo() {
+  // convenience button for quick demo access (still uses demo password semantics)
+  sessionStorage.setItem(STORAGE_AUTH_KEY, '1');
+  showApp();
+}
+
+function logout() {
+  sessionStorage.removeItem(STORAGE_AUTH_KEY);
+  location.reload();
+}
+
+function showApp() {
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('appContent').classList.remove('hidden');
+  // initialize UI
+  initApp();
+}
+
+/* on page load: check auth */
+if (sessionStorage.getItem(STORAGE_AUTH_KEY)) {
+  // already logged in this tab
+  window.addEventListener('DOMContentLoaded', showApp);
+} else {
+  // show login screen by default
+  document.getElementById('appContent').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+}
+
+/* ============================
+   Demo data + storage
+   ============================ */
+let database = [
+  { caseId: "CIRS-2025-0001", name: "Rajesh Kumar", crimeType: "Theft", location: "Bengaluru, Karnataka", date: "2025-11-15", facts: "Mobile phone stolen near MG Road metro station.", translations: {} },
+  { caseId: "CIRS-2025-0002", name: "Suresh Patel", crimeType: "Fraud", location: "Pune, Maharashtra", date: "2025-10-03", facts: "Investment scam targeting multiple states.", translations: {} },
+  { caseId: "CIRS-2025-0003", name: "M. Singh", crimeType: "Theft", location: "Mysuru, Karnataka", date: "2025-09-20", facts: "Pickpocketing incident on bus; similar M.O. reported.", translations: {} },
+  { caseId: "CIRS-2025-0004", name: "Rita Verma", crimeType: "Assault", location: "Delhi", date: "2025-08-11", facts: "Physical assault outside market; witnesses available.", translations: {} },
+];
+
+if (sessionStorage.getItem("cirs_demo_db")) {
+  try { database = JSON.parse(sessionStorage.getItem("cirs_demo_db")); } catch(e) { sessionStorage.setItem("cirs_demo_db", JSON.stringify(database)); }
+} else {
+  sessionStorage.setItem("cirs_demo_db", JSON.stringify(database));
+}
+function saveDB(){ sessionStorage.setItem("cirs_demo_db", JSON.stringify(database)); }
+
+/* ============================
+   UI helpers & render
+   ============================ */
+function escapeHtml(s=''){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+let appInitialized = false;
+
+function initApp() {
+  const sel = document.getElementById('globalLang');
+  const saved = localStorage.getItem('cirs_target_lang') || 'hi';
+  sel.value = saved;
+
+  if (!appInitialized) {
+    sel.addEventListener('change', () => {
+      localStorage.setItem('cirs_target_lang', sel.value);
+      document.getElementById('searchMeta').textContent = `Default translation language: ${sel.value}`;
+    });
+    appInitialized = true;
+  }
+
+  document.getElementById('loginLang').value = saved;
+  document.getElementById('searchMeta').textContent = `Default translation language: ${sel.value}`;
+  searchReports();
+}
+
+function showSection(sectionId) {
+  document.querySelectorAll('main .section').forEach(section => {
+    section.classList.toggle('hidden', section.id !== sectionId);
+  });
+  if (sectionId === 'dashboard') searchReports();
+  if (sectionId === 'form') document.getElementById('caseId').focus();
+}
+
+/* Render card */
+function renderReportCard(r, idx) {
+  const selectedLang = document.getElementById(`cardLang-${idx}`)?.value || getTargetLang();
+  let factsDisplay = escapeHtml(r.facts || '');
+  if (r.translations && r.translations[selectedLang] && r.translations[selectedLang].facts) {
+    factsDisplay = escapeHtml(r.translations[selectedLang].facts) + ` <span class="text-xs text-gray-500">(${selectedLang})</span>`;
+  }
+
+  const langOptions = ['hi','kn','ta','te','mr','bn','en'];
+  let langSelectHtml = `<select id="cardLang-${idx}" class="text-black text-xs p-1 rounded">`;
+  langOptions.forEach(code => {
+    langSelectHtml += `<option value="${code}" ${code===selectedLang ? 'selected' : ''}>${code}</option>`;
+  });
+  langSelectHtml += `</select>`;
+
+  const serverId = r._id ? `<div class="text-xs text-gray-400 mt-2">server id: ${escapeHtml(r._id)}</div>` : '';
+
+  return `
+    <article class="p-4 bg-white rounded-lg shadow flex flex-col">
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="text-sm font-semibold">Case ID: <span class="text-gray-700">${escapeHtml(r.caseId)}</span></div>
+          <div class="text-xs text-gray-600 mt-1"><b>${escapeHtml(r.name)}</b></div>
+          <div class="text-xs text-gray-600">${escapeHtml(r.crimeType || '')} • ${escapeHtml(r.location || '')}</div>
+          ${serverId}
+        </div>
+        <div class="text-xs text-gray-500">${escapeHtml(r.date)}</div>
+      </div>
+
+      <p class="mt-3 text-sm text-gray-700 fact-block">${factsDisplay}</p>
+
+      <div class="mt-3 flex gap-2 items-center">
+        ${langSelectHtml}
+        <button class="px-2 py-1 text-xs bg-[#B8860B] text-white rounded" onclick="translateClientSide(${idx})">Translate (Client)</button>
+        <button class="px-2 py-1 text-xs border rounded" onclick="toggleOriginal(${idx})">Toggle Original</button>
+      </div>
+
+      <div class="mt-2 text-xs text-gray-500">Cached: ${r.translations ? Object.keys(r.translations).join(', ') || 'none' : 'none'}</div>
+    </article>
+  `;
+}
+
+function renderAll(results) {
+  const wrap = document.getElementById('searchResults');
+  if (!results || results.length === 0) {
+    wrap.innerHTML = `<div class="p-4 bg-white rounded-lg shadow text-sm text-gray-600">No reports found.</div>`;
+    document.getElementById('similarCasesWrap').classList.add('hidden');
+    return;
+  }
+  let html = '';
+  results.forEach(r => {
+    const databaseIndex = database.indexOf(r);
+    html += `<div id="card-${databaseIndex}">${renderReportCard(r, databaseIndex)}</div>`;
+  });
+  wrap.innerHTML = html;
+}
+
+/* Search & similar logic */
+function searchReports() {
+  const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+  try { database = JSON.parse(sessionStorage.getItem('cirs_demo_db') || '[]'); } catch(e){}
+  const primary = database.filter(r => {
+    if (!q) return true;
+    return (r.caseId||'').toLowerCase().includes(q) ||
+           (r.name||'').toLowerCase().includes(q) ||
+           (r.crimeType||'').toLowerCase().includes(q) ||
+           (r.location||'').toLowerCase().includes(q) ||
+           (r.facts||'').toLowerCase().includes(q);
+  });
+
+  renderAll(primary);
+
+  const crimeTypes = Array.from(new Set(primary.map(r => (r.crimeType||'').toLowerCase()).filter(Boolean)));
+  const primaryIds = new Set(primary.map(r => (r.caseId||'').toLowerCase()));
+  const similar = database.filter(r => crimeTypes.includes((r.crimeType||'').toLowerCase()) && !primaryIds.has((r.caseId||'').toLowerCase()));
+
+  if (similar.length>0) {
+    document.getElementById('similarCasesWrap').classList.remove('hidden');
+    document.getElementById('similarCases').innerHTML = similar.map(r => {
+      const databaseIndex = database.indexOf(r);
+      return `<div id="card-${databaseIndex}">${renderReportCard(r, databaseIndex)}</div>`;
+    }).join('');
+  } else {
+    document.getElementById('similarCasesWrap').classList.add('hidden');
+    document.getElementById('similarCases').innerHTML = '';
+  }
+
+  document.getElementById('searchMeta').textContent = `Primary: ${primary.length}. Similar: ${similar.length}. Default target: ${getTargetLang()}`;
+}
+
+function viewAll() {
+  try { database = JSON.parse(sessionStorage.getItem('cirs_demo_db') || '[]'); } catch(e){}
+  renderAll(database);
+  document.getElementById('similarCasesWrap').classList.add('hidden');
+  document.getElementById('similarCases').innerHTML = '';
+  document.getElementById('searchMeta').textContent = `Showing all reports (${database.length}). Default target: ${getTargetLang()}`;
+}
+
+function resetForm(){ ['caseId','personName','crimeType','location','date','facts'].forEach(id=>document.getElementById(id).value=''); }
+function submitReport(){
+  const report = {
+    caseId: (document.getElementById('caseId').value||'').trim(),
+    name: (document.getElementById('personName').value||'').trim(),
+    crimeType: (document.getElementById('crimeType').value||'').trim(),
+    location: (document.getElementById('location').value||'').trim(),
+    date: (document.getElementById('date').value||'').trim(),
+    facts: (document.getElementById('facts').value||'').trim(),
+    translations: {}
+  };
+  if (!report.caseId || !report.name || !report.crimeType) { alert('Please fill Case ID, Person Name and Crime Type.'); return; }
+  database.unshift(report);
+  saveDB();
+  alert('Report saved (local).');
+  resetForm();
+  showSection('dashboard');
+  document.getElementById('searchInput').value = report.caseId;
+  searchReports();
+}
+
+/* Toggle original / translated */
+function toggleOriginal(index) {
+  const card = document.getElementById('card-'+index);
+  const factsEl = card.querySelector('.fact-block');
+  const r = database[index];
+  if (!factsEl) return;
+  if (factsEl.dataset.showing === 'original') {
+    const lang = document.getElementById(`cardLang-${index}`)?.value || getTargetLang();
+    if (r.translations && r.translations[lang] && r.translations[lang].facts) {
+      factsEl.innerHTML = escapeHtml(r.translations[lang].facts) + ` <span class="text-xs text-gray-500">(${lang})</span>`;
+      factsEl.dataset.showing = 'translated';
+    } else {
+      factsEl.innerHTML = escapeHtml(r.facts);
+      factsEl.dataset.showing = 'original';
+    }
+  } else {
+    factsEl.innerHTML = escapeHtml(r.facts);
+    factsEl.dataset.showing = 'original';
+  }
+}
+
+/* get current target language */
+function getTargetLang(){ return document.getElementById('globalLang')?.value || localStorage.getItem('cirs_target_lang') || 'hi'; }
+
+/* ============================
+   LibreTranslate client-side translate
+   (tries local then public fallback)
+   ============================ */
+async function translateClientSide(index, overrideTarget = null) {
+  const r = database[index];
+  const target = overrideTarget || document.getElementById(`cardLang-${index}`)?.value || getTargetLang();
+  if (!r || !r.facts) { alert('Nothing to translate'); return; }
+
+  if (r.translations && r.translations[target] && r.translations[target].facts) {
+    alert('Already translated to ' + target);
+    return;
+  }
+
+  const card = document.getElementById('card-'+index);
+  const statusEl = document.createElement('div');
+  statusEl.className = 'text-xs text-gray-500 mt-2';
+  statusEl.textContent = 'Translating...';
+  card.appendChild(statusEl);
+
+  const payload = { q: r.facts, source: 'auto', target: target, format: 'text' };
+  const endpoints = [
+    'http://localhost:5000/translate',
+    'https://libretranslate.de/translate'
+  ];
+
+  let translatedText = null;
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('status ' + res.status);
+      const j = await res.json();
+      translatedText = j.translatedText || (Array.isArray(j) ? j[0]?.translatedText : null);
+      if (translatedText) break;
+    } catch (err) {
+      console.warn('translate attempt failed at', url, err);
+    }
+  }
+
+  statusEl.remove();
+
+  if (!translatedText) {
+    alert('Translation failed for target: ' + target + '. Check server or try public fallback.');
+    return;
+  }
+
+  r.translations = r.translations || {};
+  r.translations[target] = r.translations[target] || {};
+  r.translations[target].facts = translatedText;
+  r.translations[target].translatedAt = new Date().toISOString();
+  saveDB();
+  searchReports();
+  alert('Translation applied (target: ' + target + ').');
+}
+
+/* ============================
+   Encrypted export & import (AES-GCM via Web Crypto)
+   ============================ */
+function bufToBase64(buf){ const bytes=new Uint8Array(buf); let binary=''; for(let i=0;i<bytes.byteLength;i++) binary+=String.fromCharCode(bytes[i]); return btoa(binary); }
+function base64ToBuf(b64){ const bin = atob(b64); const arr = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i); return arr.buffer; }
+async function deriveKey(password, salt){ const enc=new TextEncoder(); const pwKey=await crypto.subtle.importKey('raw', enc.encode(password),'PBKDF2',false,['deriveKey']); return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:150000, hash:'SHA-256'}, pwKey, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']); }
+async function encryptData(plainObj, password){ const enc=new TextEncoder(); const plaintext=enc.encode(JSON.stringify(plainObj)); const salt=crypto.getRandomValues(new Uint8Array(16)); const iv=crypto.getRandomValues(new Uint8Array(12)); const key=await deriveKey(password, salt.buffer); const ct=await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, plaintext); return { salt: bufToBase64(salt.buffer), iv: bufToBase64(iv.buffer), ciphertext: bufToBase64(ct) }; }
+async function decryptData(payload, password){
+  const salt = base64ToBuf(payload.salt);
+  const iv = base64ToBuf(payload.iv);
+  const ct = base64ToBuf(payload.ciphertext);
+  const key = await deriveKey(password, salt);
+  const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct);
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+async function exportEncryptedJSON() {
+  if (!window.crypto || !crypto.subtle) { alert('Web Crypto not available; export aborted.'); return; }
+  try {
+    const pw = prompt('Set a password for this encrypted export:') || '';
+    if (!pw) { alert('Export cancelled. A password is required.'); return; }
+    const payload = await encryptData(database, pw);
+    const out = JSON.stringify(payload, null, 2);
+    const filename = `cirs_encrypted_${new Date().toISOString().slice(0,10)}.json`;
+    const blob = new Blob([out], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    alert('Encrypted export created. Keep your password safe to decrypt later.');
+  } catch (e) {
+    console.error(e);
+    alert('Encryption failed: ' + e.message);
+  }
+}
+
+async function handleImportFile(e) {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const txt = await f.text();
+  let payload;
+  try { payload = JSON.parse(txt); } catch (err) { alert('Not a valid encrypted export'); return; }
+  const pw = prompt('Enter password to decrypt the file:','') || '';
+  try {
+    const data = await decryptData(payload, pw);
+    if (!Array.isArray(data) || !data.every(r => r && typeof r === 'object' && typeof r.caseId === 'string')) {
+      alert('The decrypted file does not contain a valid CIRS report list.');
+      return;
+    }
+    // merge or replace — ask user
+    if (confirm('Replace current local DB with imported data? Click Cancel to merge instead.')) {
+      database = data;
+    } else {
+      // merge by caseId (simple)
+      const byId = new Map(database.map(r=>[r.caseId, r]));
+      data.forEach(r => { if (!byId.has(r.caseId)) database.push(r); });
+    }
+    saveDB();
+    searchReports();
+    alert('Import successful.');
+  } catch (err) {
+    console.error(err);
+    alert('Decryption failed — wrong password or corrupted file.');
+  } finally {
+    e.target.value = '';
+  }
+}
+
+/* ============================
+   Init bindings
+   ============================ */
+document.getElementById('searchInput').addEventListener('keydown', function(e){ if (e.key === 'Enter') searchReports(); });
+document.getElementById('loginPassword').addEventListener('keydown', function(e){ if (e.key === 'Enter') login(); });
+
+// export / import input hookup already via HTML label
+
+</script>
+</body>
+</html>
