@@ -1,6 +1,12 @@
 # CIRS – Centralised Investigation Report System
 
-CIRS is a hackathon prototype for creating, searching and translating investigation reports. It includes sample reports, similar-case suggestions based on crime type, encrypted JSON export/import, and a LibreTranslate integration.
+## About
+
+CIRS helps police officers work with investigation reports across language barriers. An officer can create a report, search for it and view it, and translate its facts into a preferred language.
+
+## The Problem
+
+Reports are often written in the local language of the place where they are registered. An officer in another state may not be able to read them. For example, an inspector in Tamil Nadu may need to understand a report written in Hindi. With this project, the inspector can translate the report facts into Tamil.
 
 > **Prototype warning:** This project is for demonstration only. Its login is implemented in client-side JavaScript and is not secure authentication. Reports are stored in the browser's session storage. Do not use it to store real investigation records, personal information, or confidential data.
 
