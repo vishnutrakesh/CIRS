@@ -60,4 +60,4 @@ The app first tries the local service at `http://localhost:5000/translate`. If t
 
 ## License
 
-No license has been applied yet. Add a license only if you have the rights to release this project under its terms.
+MIT License
